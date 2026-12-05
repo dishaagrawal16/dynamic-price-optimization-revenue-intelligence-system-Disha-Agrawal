@@ -16,15 +16,22 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 @router.post("/register")
 def register(user: UserCreate, db: Session = Depends(get_db)):
 
-    existing_user = db.query(User).filter(
-        User.username == user.username
-    ).first()
+    username = user.username.strip()
 
-    if existing_user:
+    if not username or not user.password:
+        raise HTTPException(status_code=400, detail="Username and password are required")
+
+    if len(user.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+
+    if db.query(User).filter(User.username == username).first():
         raise HTTPException(status_code=400, detail="Username already exists")
 
+    if db.query(User).filter(User.email == user.email).first():
+        raise HTTPException(status_code=400, detail="Email is already registered")
+
     new_user = User(
-        username=user.username,
+        username=username,
         email=user.email,
         hashed_password=hash_password(user.password),
         role="business_analyst"
@@ -41,7 +48,7 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
 def login(user: UserLogin, db: Session = Depends(get_db)):
 
     db_user = db.query(User).filter(
-        User.username == user.username
+        User.username == user.username.strip()
     ).first()
 
     if not db_user:
